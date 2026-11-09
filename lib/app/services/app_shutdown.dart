@@ -23,7 +23,7 @@ class AppShutdown {
   static Future<void>? _running;
 
   /// 兜底上限：任何一步卡死（比如 just_audio 的 stop 卡在原生调用上）都不能
-  /// 让 setPreventClose(true) 之后的窗口关不掉。正常路径实测约 200ms。
+  /// 让被拦下来的关闭请求一直悬着、窗口关不掉。正常路径实测约 200ms。
   static const Duration _timeout = Duration(seconds: 5);
 
   /// 执行一次收尾。重复调用不会重复释放。
@@ -63,7 +63,7 @@ class AppShutdown {
       }
     });
 
-    // 4. 托盘：dispose TrayIcon / Menu 并摘掉 WindowListener。
+    // 4. 托盘：dispose TrayIcon / Menu 并摘掉窗口事件监听。
     await _bestEffort('tray', () async {
       if (Get.isRegistered<TrayController>()) {
         Get.delete<TrayController>(force: true);

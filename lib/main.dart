@@ -5,7 +5,6 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'app/modules/shell/bindings/app_shell_binding.dart';
 import 'app/modules/shell/views/app_shell.dart';
@@ -14,6 +13,7 @@ import 'app/modules/player/controllers/player_controller.dart';
 import 'app/modules/settings/controllers/settings_controller.dart';
 import 'app/services/audio_player_wrapper.dart';
 import 'app/services/app_shutdown.dart';
+import 'app/services/app_window.dart';
 import 'app/services/lyrics_server_service.dart';
 import 'sdk/netease_api.dart';
 import 'app/services/liked_controller.dart';
@@ -38,10 +38,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // 全局 HttpClient UA 伪装:Image.network 的 headers 在 Android 不一定生效
   HttpOverrides.global = NeteaseHttpOverrides();
-  // 桌面平台必须在 TrayController 注册之前初始化(TrayController 靠它切窗口
-  // 可见性 + macOS 拦截关闭信号)。移动端 / Web 跳过。
+  // 桌面平台必须在 TrayController 注册之前拿到原生窗口句柄(TrayController 靠它
+  // 切窗口可见性 + 拦截关闭信号)。移动端 / Web 跳过。
   if (Platform.isLinux || Platform.isMacOS || Platform.isWindows) {
-    await windowManager.ensureInitialized();
+    await AppWindow.ensureReady();
   }
   await GetStorage.init();
   Get.put<ThemeController>(ThemeController(), permanent: true);

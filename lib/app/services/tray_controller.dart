@@ -13,6 +13,7 @@ import '../data/models/snapshot.dart' show PlaybackSnapshot;
 import '../modules/settings/controllers/settings_controller.dart'
     show SettingsController;
 import 'app_shutdown.dart';
+import 'app_window.dart';
 import 'audio_player_wrapper.dart';
 
 /// ---- 系统托盘控制器 -----------------------------------------------------------
@@ -22,7 +23,7 @@ import 'audio_player_wrapper.dart';
 /// tray 命令可能在页面 pop 之后到达,GetX 会重建一个空 controller)。
 ///
 /// **三处必须记住的坑**(都实际踩过,改动前先读这里):
-/// 1. 显隐判断一律现查 `windowManager.isVisible()`,不要用本地缓存(缓存只由
+/// 1. 显隐判断一律现查 `AppWindow.isVisible`,不要用本地缓存(缓存只由
 ///    focus/blur 写,菜单点击 / 标题栏 X / 任务栏最小化都不保证发这些事件)。
 /// 2. 菜单 label 改了不会自动通知面板,必须重建整份菜单 —— nativeapi 0.3.0 在
 ///    `MenuItem.label` 变更时既不发 `LayoutUpdated` 信号也不递增 revision,
@@ -32,7 +33,7 @@ import 'audio_player_wrapper.dart';
 ///
 /// 另:macOS 拦截"点 X"改成隐藏到托盘;Linux/Windows 默认点 X 退出,设置页
 /// 「窗口退出按钮」打开后同样改成隐藏到托盘(见 [_exitToTrayEnabled])。
-class TrayController extends GetxController with WindowListener {
+class TrayController extends GetxController {
   // TrayIcon / Menu / MenuItem **必须**持有引用,否则被 GC 时 nativeapi 的
   // finalizer 释放句柄,图标或菜单项随之消失。
   TrayIcon? _tray;
@@ -49,6 +50,12 @@ class TrayController extends GetxController with WindowListener {
   /// 即使偶尔失真也只会影响文字,不会导致唤不回来。
   bool _showHideVisible = true;
 
+  /// 原生窗口事件的监听句柄。
+  ListenerId? _windowListenerId;
+
+  /// 正在主动关窗 —— 此时放行关闭请求,不能再拦(否则退不出去)。
+  bool _allowClose = false;
+
   @override
   void onInit() {
     super.onInit();
@@ -63,7 +70,11 @@ class TrayController extends GetxController with WindowListener {
   @override
   void onClose() {
     _snapshotWorker?.dispose();
-    windowManager.removeListener(this);
+    final listenerId = _windowListenerId;
+    if (listenerId != null) {
+      AppWindow.removeListener(listenerId);
+      _windowListenerId = null;
+    }
     _tray?.dispose();
     _menu?.dispose();
     super.onClose();
@@ -259,15 +270,15 @@ class TrayController extends GetxController with WindowListener {
     }
   }
 
-  Future<void> _toggleWindow() async {
+  void _toggleWindow() {
     try {
       // 现查原生真值,不用本地缓存(见类注释坑 1)。
-      final visible = await windowManager.isVisible();
+      final visible = AppWindow.isVisible;
       if (visible) {
-        await windowManager.hide();
+        AppWindow.hide();
       } else {
-        await windowManager.show();
-        await windowManager.focus();
+        AppWindow.show();
+        AppWindow.focus();
       }
       _syncWindowState(!visible);
     } catch (e) {
@@ -291,9 +302,9 @@ class TrayController extends GetxController with WindowListener {
   ///
   /// focus/blur/minimize/restore 只表示焦点或图标状态变了,**不等于**窗口被隐藏
   /// —— 切到别的应用只是 blur,窗口照样可见。所以这些回调里不能直接推断可见性。
-  Future<void> _refreshWindowState() async {
+  void _refreshWindowState() {
     try {
-      _syncWindowState(await windowManager.isVisible());
+      _syncWindowState(AppWindow.isVisible);
     } catch (e) {
       if (kDebugMode) {
         // ignore: avoid_print
@@ -317,26 +328,77 @@ class TrayController extends GetxController with WindowListener {
     _quitting = true;
     try {
       await AppShutdown.run();
-      await windowManager.destroy();
+      // 这次关闭是我们自己发起的,放行,别被自己的拦截逻辑取消。
+      _allowClose = true;
+      AppWindow.close();
     } finally {
       // 收尾已做完（或失败），这里用 exit(0) 保证在有隐藏窗口 / 托盘句柄时
-      // 也能立刻结束，不会因为 setPreventClose(true) 卡住。
+      // 也能立刻结束，不会因为拦截关闭而卡住。
       exit(0);
     }
   }
 
-  // ---- WindowListener ----------------------------------------------------------
+  // ---- 原生窗口事件 ------------------------------------------------------------
 
+  /// 挂上窗口事件监听。
+  ///
   /// listener 在所有桌面平台注册 —— 菜单文案依赖这些事件刷新,只在 macOS 注册
   /// 会让 Windows/Linux 上的状态永远不更新(类注释坑 1)。
   ///
-  /// **所有桌面平台都 `setPreventClose(true)`**:关闭窗口必须经过 [onWindowClose]
-  /// 先跑 [AppShutdown.run],否则 engine 直接拆 Dart VM 会和 mpv 的线程抢内存
-  /// (见 [AppShutdown] 类注释)。macOS 保留"点 X 只隐藏"的历史行为。
+  /// **所有桌面平台都要拦关闭**:关闭窗口必须先跑 [AppShutdown.run],否则
+  /// engine 直接拆 Dart VM 会和 mpv 的线程抢内存(见 [AppShutdown] 类注释)。
+  /// macOS 保留"点 X 只隐藏"的历史行为。
   Future<void> _initWindowCloseIntercept() async {
-    windowManager.addListener(this);
-    await windowManager.setPreventClose(true);
-    await _refreshWindowState();
+    for (var attempt = 0; attempt < 20; attempt++) {
+      final listenerId = AppWindow.addListener(_onWindowEvent);
+      if (listenerId != null) {
+        _windowListenerId = listenerId;
+        _refreshWindowState();
+        return;
+      }
+      // 窗口还没就绪(main.dart 里已 ensureReady,正常不会走到)——退避重试。
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (kDebugMode) {
+      // ignore: avoid_print
+      print('[TrayController] 未能挂上窗口事件监听,关闭拦截不可用');
+    }
+  }
+
+  /// 原生窗口事件。
+  void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowCloseRequestedEvent(:final request):
+        _onWindowCloseRequested(request);
+      case WindowFocusedEvent():
+      case WindowBlurredEvent():
+      case WindowMinimizedEvent():
+      case WindowRestoredEvent():
+        _refreshWindowState();
+      default:
+        break;
+    }
+  }
+
+  /// 窗口关闭请求(标题栏 X / 程序主动关窗都走这里)。
+  void _onWindowCloseRequested(EventRequest request) {
+    if (_allowClose) {
+      // 自己发起的关闭,放行。
+      _allowClose = false;
+      return;
+    }
+    // 先拦下来 —— 不拦的话 engine 直接拆 Dart VM,mpv 的线程会踩已释放内存
+    // (见 [AppShutdown] 类注释)。
+    request.cancel();
+    if (Platform.isMacOS || _exitToTrayEnabled) {
+      // macOS 点 X → 隐藏到托盘,而不是退出(历史行为,不受开关影响)
+      AppWindow.hide();
+      _syncWindowState(false);
+      return;
+    }
+    // Linux / Windows:点 X 退出,但必须先释放原生资源再销毁窗口
+    // ignore: discarded_futures
+    _quitSafely();
   }
 
   /// 设置页「窗口退出按钮」开关:打开后 Linux/Windows 点 X 也隐藏到托盘。
@@ -346,42 +408,4 @@ class TrayController extends GetxController with WindowListener {
   bool get _exitToTrayEnabled =>
       Get.isRegistered<SettingsController>() &&
       Get.find<SettingsController>().exitToTray.value;
-
-  @override
-  void onWindowClose() {
-    if (Platform.isMacOS || _exitToTrayEnabled) {
-      // macOS 点 X → 隐藏到托盘,而不是退出(历史行为,不受开关影响)
-      // ignore: discarded_futures
-      windowManager.hide();
-      _syncWindowState(false);
-      return;
-    }
-    // Linux / Windows:点 X 退出,但必须先释放原生资源再销毁窗口
-    // ignore: discarded_futures
-    _quitSafely();
-  }
-
-  @override
-  void onWindowFocus() {
-    // ignore: discarded_futures
-    _refreshWindowState();
-  }
-
-  @override
-  void onWindowBlur() {
-    // ignore: discarded_futures
-    _refreshWindowState();
-  }
-
-  @override
-  void onWindowMinimize() {
-    // ignore: discarded_futures
-    _refreshWindowState();
-  }
-
-  @override
-  void onWindowRestore() {
-    // ignore: discarded_futures
-    _refreshWindowState();
-  }
 }
