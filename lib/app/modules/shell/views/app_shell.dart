@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../player/widgets/bottom_player.dart';
 import 'package:get/get.dart';
 import 'package:responsive_builder/responsive_builder.dart';

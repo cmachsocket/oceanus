@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
@@ -166,8 +166,19 @@ Future<void> main() async {
     },
   );
 
+  // GetX 初始绑定:等价于原 GetMaterialApp.initialBinding 的行为。
+  AppShellBinding().dependencies();
+
   runApp(const OceanusApp());
 }
+
+/// GetX 路由观察器:必须全局唯一。
+///
+/// 主题切换会用 Obx 重建 [MaterialApp],若每次重建都新建 [GetObserver],
+/// Navigator 会重新注册观察者,[Get.routing] / [Get.currentRoute] 的状态就断了。
+final List<NavigatorObserver> _appRouteObservers = [
+  GetObserver(null, Get.routing),
+];
 
 /// 必须持住引用,否则 [AppLifecycleListener] 会被 GC。
 // ignore: unused_element
@@ -196,10 +207,13 @@ class OceanusApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Get.find<ThemeController>();
     return Obx(
-      () => GetMaterialApp(
+      () => MaterialApp(
         title: 'Flutter Netease Music',
         debugShowCheckedModeBanner: false,
-        initialBinding: AppShellBinding(),
+        // GetX 的导航全部挂在 Get.key 上,Get.to / Get.dialog / Get.snackbar
+        // 才能找到 Navigator。
+        navigatorKey: Get.key,
+        navigatorObservers: _appRouteObservers,
         theme: theme.lightTheme,
         darkTheme: theme.darkTheme,
         themeMode: theme.mode.value,

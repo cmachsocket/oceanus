@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 
 import '../../../data/models/library_summary.dart';
@@ -213,8 +213,9 @@ class LibraryController extends GetxController {
     // 写 Rx 会触发已经 deactivating 的 InheritedElement rebuild，导致 framework
     // 的 `_dependents.isEmpty` assertion。创建失败提示交给 SnackBar / 列表刷新。
     final controller = TextEditingController();
-    final result = await Get.dialog<String>(
-      AlertDialog(
+    final result = await showDialog<String>(
+      context: Get.context!,
+      builder: (_) => AlertDialog(
         title: const Text('新建歌单'),
         content: TextField(
           controller: controller,

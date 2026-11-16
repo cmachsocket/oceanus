@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:oceanus/app/modules/settings/views/about_page.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -17,7 +18,10 @@ void main() {
   });
 
   Future<void> pumpAbout(WidgetTester tester) async {
-    await tester.pumpWidget(const GetMaterialApp(home: AboutPage()));
+    // navigatorKey 必须挂 Get.key:Get.snackbar 依赖 Get.key 拿到 Overlay。
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: Get.key, home: const AboutPage()),
+    );
     await tester.pumpAndSettle();
   }
 

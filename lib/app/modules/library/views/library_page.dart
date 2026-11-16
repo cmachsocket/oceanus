@@ -1,5 +1,5 @@
 import 'package:aspect_driven_grid/aspect_driven_grid.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import '../../artist/bindings/artist_detail_binding.dart';
 import '../../artist/views/artist_detail.dart';

@@ -1,5 +1,5 @@
 import 'package:aspect_driven_grid/aspect_driven_grid.dart';
-import 'package:flutter/material.dart' hide SearchController;
+import 'package:material_ui/material_ui.dart' hide SearchController;
 import 'package:get/get.dart';
 
 import '../../../core/constants/default_values.dart';

@@ -1,6 +1,6 @@
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
@@ -40,7 +40,6 @@ class ThemeController extends GetxController {
     if (mode.value == m) return;
     mode.value = m;
     await _box.write(_modeKey, m.name);
-    Get.changeThemeMode(m);
   }
 
   // ── 强调色 ─────────────────────────────────────────────

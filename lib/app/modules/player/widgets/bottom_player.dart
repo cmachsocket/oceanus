@@ -1,6 +1,6 @@
 import 'music_progress_bar.dart';
 import '../../../widgets/song_cover.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import '../views/player.dart';
 import '../controllers/player_controller.dart';

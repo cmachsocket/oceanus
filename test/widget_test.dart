@@ -7,6 +7,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:oceanus/app/modules/player/controllers/player_controller.dart';
+import 'package:oceanus/app/modules/shell/bindings/app_shell_binding.dart';
 import 'package:oceanus/main.dart';
 import 'package:oceanus/app/core/constants/default_values.dart';
 import 'package:oceanus/app/services/audio_player_wrapper.dart';
@@ -23,6 +24,8 @@ void main() {
 
   Future<void> boot() async {
     await bootstrapGetX();
+    // main.dart 里在 runApp 之前调用初始 binding,这里复刻同样的启动顺序。
+    AppShellBinding().dependencies();
     Get.put<ThemeController>(ThemeController(), permanent: true);
     Get.put<AudioPlayerService>(FakeAudioPlayerService(), permanent: true);
     Get.put<PlayerController>(

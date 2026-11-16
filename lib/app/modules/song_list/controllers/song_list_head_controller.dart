@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 
 import '../../library/controllers/library_controller.dart';
@@ -100,8 +100,9 @@ abstract class SongListHeadControllerBase extends GetxController {
 
   /// 确认删除弹窗(仅自建歌单会走到)。
   Future<bool?> confirmDelete() {
-    return Get.dialog<bool>(
-      AlertDialog(
+    return showDialog<bool>(
+      context: Get.context!,
+      builder: (_) => AlertDialog(
         title: const Text('删除歌单'),
         content: Text('确定要删除歌单"${title.value ?? ''}"吗?此操作不可恢复。'),
         actions: [

@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 
 import '../../../data/models/song.dart';
@@ -159,8 +160,10 @@ class SongListBodyController extends GetxController {
   }
 
   void onSongLongPress(Song song, int index) {
-    Get.dialog(
-      GetBuilder<LongPressDialogController>(
+    // ignore: discarded_futures
+    showDialog<void>(
+      context: Get.context!,
+      builder: (_) => GetBuilder<LongPressDialogController>(
         tag: 'longPressDialog',
         init: LongPressDialogController(
           song: song,
