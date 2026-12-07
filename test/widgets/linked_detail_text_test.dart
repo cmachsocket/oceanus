@@ -1,7 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:oceanus/app/core/constants/default_values.dart';
 import 'package:oceanus/app/data/models/song.dart';
 import 'package:oceanus/app/widgets/linked_detail_text.dart';
+
+/// 记录收发路由次数,用来断言导航落在哪个 navigator
+class _RouteCounter extends NavigatorObserver {
+  int pushes = 0;
+  int pops = 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushes++;
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pops++;
+  }
+}
 
 void main() {
   Widget wrap(Widget child) => MaterialApp(
@@ -100,6 +118,41 @@ void main() {
       expect(find.byType(TextButton), findsNothing);
       expect(find.text('未知艺人'), findsOneWidget);
       expect(find.text('未知专辑'), findsOneWidget);
+    });
+  });
+
+  group('backFirst', () {
+    testWidgets('先关掉根 navigator 上的全屏页,再把详情页推进 shell', (tester) async {
+      final rootObserver = _RouteCounter();
+      final nestedObserver = _RouteCounter();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: Get.key,
+          navigatorObservers: [rootObserver],
+          home: Scaffold(
+            body: Navigator(
+              key: Get.nestedKey(DefaultValues.shellNavigatorId),
+              observers: [nestedObserver],
+              onGenerateRoute: (_) =>
+                  MaterialPageRoute<void>(builder: (_) => const Text('shell')),
+            ),
+          ),
+        ),
+      );
+
+      // 模拟挂在根 navigator 上的全屏播放页
+      Get.to(
+        () => const Scaffold(
+          body: Center(child: LinkedDetailText(song: song, backFirst: true)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('周杰伦'));
+
+      expect(rootObserver.pops, 1);
+      expect(nestedObserver.pushes, 2);
     });
   });
 }

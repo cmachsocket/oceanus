@@ -213,4 +213,46 @@ void main() {
       expect(item.artHeaders?['User-Agent'], 'test');
     });
   });
+
+  group('Song.fromMediaItem', () {
+    test('往返保留艺人 / 专辑 ID', () {
+      const withIds = Song(
+        id: '1',
+        title: '晴天',
+        artist: '周杰伦',
+        artistId: '6452',
+        album: '叶惠美',
+        albumId: '186016',
+        coverUrl: 'https://example.com/cover.jpg',
+        duration: Duration(seconds: 10),
+      );
+
+      final restored = Song.fromMediaItem(withIds.toMediaItem());
+
+      expect(restored.id, '1');
+      expect(restored.title, '晴天');
+      expect(restored.artist, '周杰伦');
+      expect(restored.artistId, '6452');
+      expect(restored.album, '叶惠美');
+      expect(restored.albumId, '186016');
+      expect(restored.coverUrl, 'https://example.com/cover.jpg');
+    });
+
+    test('没有 ID 时不写 extras,还原后也是 null', () {
+      const noIds = Song(
+        id: '1',
+        title: 't',
+        artist: 'a',
+        album: 'b',
+        coverUrl: '',
+        duration: Duration.zero,
+      );
+
+      final item = noIds.toMediaItem();
+
+      expect(item.extras, isNull);
+      expect(Song.fromMediaItem(item).artistId, isNull);
+      expect(Song.fromMediaItem(item).albumId, isNull);
+    });
+  });
 }

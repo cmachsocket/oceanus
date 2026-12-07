@@ -19,6 +19,11 @@ class LinkedDetailText extends StatelessWidget {
   final VoidCallback? onTap;
   final TextStyle? textStyle;
   final MainAxisAlignment? mainAxisAlignment;
+
+  /// 详情页统一推进 shell 的嵌套 navigator(id 0),底部播放器保持可见。
+  ///
+  /// 调用方(如全屏播放页)挂在根 navigator 上时置 true:先关掉当前页,
+  /// 否则详情页会被它盖住,看起来像"点了没反应"。
   final bool? backFirst;
   const LinkedDetailText({
     super.key,
@@ -86,7 +91,7 @@ class _ArtistLink extends StatelessWidget {
   }
 
   void _navigate(String artistId) {
-    if (backFirst) Get.back(id: DefaultValues.shellNavigatorId);
+    if (backFirst) Get.back();
     Get.to(
       () => ArtistDetail(artistId: artistId),
       id: DefaultValues.shellNavigatorId,
@@ -124,7 +129,7 @@ class _AlbumLink extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         onPressed: () {
-          if (backFirst) Get.back(id: DefaultValues.shellNavigatorId);
+          if (backFirst) Get.back();
           Get.to(
             () => SongListDetail(
               controllerTag: id + PlaylistSource.album.toString(),

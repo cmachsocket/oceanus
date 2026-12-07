@@ -10,6 +10,7 @@ import '../../playlist/views/play_list_page.dart';
 import 'package:responsive_builder/responsive_builder.dart';
 import 'package:audio_video_progress_bar/audio_video_progress_bar.dart';
 import '../../../core/constants/default_values.dart';
+import '../../../widgets/linked_detail_text.dart';
 
 /// 底部 mini 播放器
 ///
@@ -68,11 +69,17 @@ class BottomPlayer extends StatelessWidget {
                         ),
                         Obx(() {
                           final song = player.currentSong.value;
-                          return Text(
-                            song?.artist ?? '-',
-                            style: textTheme.bodySmall,
-                            maxLines: tileMaxLine,
-                            overflow: TextOverflow.ellipsis,
+                          if (song == null) {
+                            return Text(
+                              '-',
+                              style: textTheme.bodySmall,
+                              maxLines: tileMaxLine,
+                              overflow: TextOverflow.ellipsis,
+                            );
+                          }
+                          return LinkedDetailText(
+                            song: song,
+                            textStyle: textTheme.bodySmall,
                           );
                         }),
                       ],

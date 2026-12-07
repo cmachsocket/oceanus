@@ -193,6 +193,68 @@ void main() {
     });
   });
 
+  group('fetchSongMetadata', () {
+    test('按 id 拼成逗号分隔的 ids 一次性问上游', () async {
+      await boot(
+        (method, params) async =>
+            jsonResponse(<String, dynamic>{'code': 200, 'songs': <Object?>[]}),
+      );
+
+      await repo.fetchSongMetadata(<String>['1', '2']);
+
+      expect(api.calls.single.method, 'song_detail');
+      expect(api.calls.single.params.first, '1,2');
+    });
+
+    test('解析出艺人 / 专辑 ID 和封面', () async {
+      await boot(
+        (method, params) async => jsonResponse(<String, dynamic>{
+          'code': 200,
+          'songs': <Object?>[
+            <String, dynamic>{
+              'id': 1,
+              'name': '晴天',
+              'ar': <Object?>[
+                <String, dynamic>{'id': 6452, 'name': '周杰伦'},
+              ],
+              'al': <String, dynamic>{
+                'id': 186016,
+                'name': '叶惠美',
+                'picUrl': 'https://cdn/1.jpg',
+              },
+              'dt': 269000,
+            },
+          ],
+        }),
+      );
+
+      final songs = await repo.fetchSongMetadata(<String>['1']);
+
+      final song = songs['1'];
+      expect(song, isNotNull);
+      expect(song!.artistId, '6452');
+      expect(song.albumId, '186016');
+      expect(song.artist, '周杰伦');
+      expect(song.album, '叶惠美');
+      expect(song.coverUrl, 'https://cdn/1.jpg');
+    });
+
+    test('空 id 列表直接返回空 map,不调上游', () async {
+      await boot((method, params) async => jsonResponse(<String, dynamic>{}));
+
+      expect(await repo.fetchSongMetadata(const <String>[]), isEmpty);
+      expect(api.calls, isEmpty);
+    });
+
+    test('上游报错时返回空 map', () async {
+      await boot(
+        (method, params) async => throw const ApiException(500, 'boom'),
+      );
+
+      expect(await repo.fetchSongMetadata(<String>['1']), isEmpty);
+    });
+  });
+
   group('fetchSongUrl', () {
     test('返回第一首的地址', () async {
       await boot(

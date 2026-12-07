@@ -39,6 +39,13 @@ class AudioPlayerService extends GetxController {
   /// 业务层队列(Song)。跟 [snapshot.queue](MediaItem) 由 [_onQueue] 同步。
   final RxList<Song> playlist = <Song>[].obs;
 
+  /// 老队列补全表:`songId → 补全后的 Song`(取艺人 / 专辑 ID)。
+  ///
+  /// 老版本持久化队列时把艺人 / 专辑 ID 丢了,恢复出来的歌曲没 ID →
+  /// 详情页链接降级成纯文本,点了没反应。启动后用 `/song/detail` 补一次
+  /// (见 [_backfillMissingIds]),补到的也写回磁盘,下次启动就是完整的。
+  final Map<String, Song> _idBackfill = <String, Song>{};
+
   static const _storageKey = 'playlist_v1';
   static const _currentIndexKey = 'playlist_currentIndex_v1';
   static const _modeKey = 'playlist_mode_v1';
@@ -153,7 +160,7 @@ class AudioPlayerService extends GetxController {
         if (e is Map)
           Song.fromJson(Map<String, dynamic>.from(e)).toMediaItem(
             artHeaders: NeteaseImageHeaders.neteaseImageHeaders,
-            // 传 Song.duration 让 _itemToSong 能还原(不然恢复后 duration 为 0,
+            // 传 Song.duration 让 Song.fromMediaItem 能还原(不然恢复后 duration 为 0,
             // 进度条 / 队列列表显示 0:00)
             duration: Duration(seconds: (e['duration'] as int?) ?? 0),
           ),
@@ -213,6 +220,9 @@ class AudioPlayerService extends GetxController {
     // 持久化自动触发放行:上面的 listener 都挂了 _schedulePersist(),
     // flag 保证恢复期结束才开始写盘(否则会把刚恢复的值再写回一遍)。
     _persistReady = true;
+
+    // 老队列补 ID:后台跑,不阻塞启动(见 [_backfillMissingIds])。
+    unawaited(_backfillMissingIds());
   }
 
   /// handler 是否已构造完成。init 失败时 [audioHandler] 仍是未赋值的 late
@@ -273,7 +283,7 @@ class AudioPlayerService extends GetxController {
       return;
     }
     // currentIndex 走独立流(见 init 里的 _currentIndexSub2 订阅),这里只管 song
-    snapshot.value = snapshot.value.copyWith(currentSong: _itemToSong(item));
+    snapshot.value = snapshot.value.copyWith(currentSong: _toSong(item));
     _schedulePersist();
   }
 
@@ -283,8 +293,36 @@ class AudioPlayerService extends GetxController {
     }
     snapshot.value = snapshot.value.copyWith(queue: q);
     // 业务层同步:MediaItem 列表 → Song 列表
-    playlist.assignAll(q.map(_itemToSong));
+    playlist.assignAll(q.map(_toSong));
     _schedulePersist(); // 队列变化 → 写盘 (覆盖 updateQueue/setQueue/addToQueue/insertToQueue)
+  }
+
+  /// 老队列补 ID:老版本持久化把艺人 / 专辑 ID 丢了,恢复出来的歌没有 ID →
+  /// 详情页链接降级成纯文本,点了没反应。这里批量补一次,补到的写进
+  /// [_idBackfill] 并重发当前歌曲 / 队列,让链接重新变成可点的。
+  ///
+  /// 不阻塞启动(后台跑),失败静默 —— 补不上就还是纯文本,不影响播放。
+  Future<void> _backfillMissingIds() async {
+    final songs = audioHandler.persistedQueue.map(_toSong).toList();
+    final missing = <String>[];
+    for (final song in songs) {
+      if (song.artistId == null || song.albumId == null) {
+        missing.add(song.id);
+      }
+    }
+    if (missing.isEmpty) return;
+    final meta = await _songRepo.fetchSongMetadata(missing);
+    if (meta.isEmpty) return;
+    _idBackfill.addAll(meta);
+    // 重发当前歌曲 / 队列:UI 订阅的是这两个 Rx,不重发看不到补回来的 ID
+    final current = snapshot.value.currentSong;
+    if (current != null) {
+      snapshot.value = snapshot.value.copyWith(
+        currentSong: _withBackfilledIds(current),
+      );
+    }
+    playlist.assignAll(playlist.map(_withBackfilledIds).toList());
+    _persist(); // 补到的 ID 写回磁盘,下次启动不用再补
   }
 
   // ---- UI 转发到 handler ---------------------------------------------------------
@@ -298,7 +336,7 @@ class AudioPlayerService extends GetxController {
   Future<void> skipToQueueItem(int index) =>
       audioHandler.skipToQueueItem(index);
 
-  /// 替换整个队列。`duration: s.duration` 一起传,让 _itemToSong 能还原出
+  /// 替换整个队列。`duration: s.duration` 一起传,让 Song.fromMediaItem 能还原出
   /// Song.duration(否则未播放的歌在列表里显示 0:00);真时长仍以 just_audio 的
   /// durationStream 为准。
   Future<void> setQueue(List<Song> songs, {int startIndex = 0}) {
@@ -445,10 +483,7 @@ class AudioPlayerService extends GetxController {
     // wrapper 的 Rx 只作展示层, 不参与持久化 (彻底单向化)
     box.write(
       _storageKey,
-      audioHandler.persistedQueue
-          .map(_itemToSong)
-          .map((s) => s.toJson())
-          .toList(),
+      audioHandler.persistedQueue.map(_toSong).map((s) => s.toJson()).toList(),
     );
     box.write(_currentIndexKey, audioHandler.persistedIndex);
     box.write(_modeKey, audioHandler.persistedMode.name);
@@ -462,6 +497,26 @@ class AudioPlayerService extends GetxController {
   }
 
   // ---- helpers -----------------------------------------------------------------
+
+  /// MediaItem → Song,并套上 [_idBackfill] 里补回来的 ID。
+  Song _toSong(MediaItem item) => _withBackfilledIds(Song.fromMediaItem(item));
+
+  /// 把补全表里的艺人 / 专辑 ID 填回歌曲(歌曲自带的 ID 优先)。
+  Song _withBackfilledIds(Song song) {
+    if (song.artistId != null && song.albumId != null) return song;
+    final patched = _idBackfill[song.id];
+    if (patched == null) return song;
+    return Song(
+      id: song.id,
+      title: song.title,
+      artist: song.artist,
+      artistId: song.artistId ?? patched.artistId,
+      album: song.album,
+      albumId: song.albumId ?? patched.albumId,
+      coverUrl: song.coverUrl.isEmpty ? patched.coverUrl : song.coverUrl,
+      duration: song.duration,
+    );
+  }
 
   ProcessingState _toJustAudioProcessing(AudioProcessingState s) {
     switch (s) {
@@ -478,19 +533,5 @@ class AudioPlayerService extends GetxController {
       case AudioProcessingState.error:
         return ProcessingState.idle; // just_audio 没有 error 状态,降级
     }
-  }
-
-  /// MediaItem → Song (用于 UI 显示)
-  /// MediaItem 里的 id 存的是 Song.id (String);
-  /// 其他字段直接从 MediaItem.title/artist/album/artUri 翻
-  Song _itemToSong(MediaItem item) {
-    return Song(
-      id: item.id,
-      title: item.title,
-      artist: item.artist ?? '',
-      album: item.album ?? '',
-      coverUrl: item.artUri?.toString() ?? '',
-      duration: item.duration ?? Duration.zero,
-    );
   }
 }

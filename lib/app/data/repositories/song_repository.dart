@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 
 import '../../../sdk/api_call.dart';
 import '../models/api_exception.dart';
+import '../models/song.dart';
 import '../../../sdk/netease_api.dart';
 import '../../modules/settings/controllers/settings_controller.dart';
 
@@ -63,32 +64,43 @@ class SongRepository extends GetxService {
     }
   }
 
-  /// 批量补封面 → `songId → picUrl`(只含非空的)。调用方负责回填 Song。
-  Future<Map<String, String>> fetchSongDetails(List<String> songIds) async {
+  /// 批量补单曲信息 → `songId → Song`(含艺人 / 专辑 ID 和封面)。
+  ///
+  /// 用 `/song/detail` 的 `ar` / `al` 解析(见 [Song.fromNeteaseJson])。
+  /// 老版本持久化的队列没存艺人 / 专辑 ID,恢复后要靠这个补齐,
+  /// 详情页链接才能点。
+  Future<Map<String, Song>> fetchSongMetadata(List<String> songIds) async {
     if (songIds.isEmpty) return {};
     try {
       final ids = songIds.join(',');
       final r = await apiCall(
         () => _api.callApi('song_detail', <Object?>[ids]),
-        what: '补单曲封面',
+        what: '补单曲信息',
       );
       final songs = r.body['songs'];
       if (songs is! List) return {};
-      final byId = <String, String>{};
+      final out = <String, Song>{};
       for (final raw in songs) {
         if (raw is! Map) continue;
         final m = Map<String, dynamic>.from(raw);
-        final sid = m['id']?.toString();
-        if (sid == null) continue;
-        final al = m['al'] ?? m['album'];
-        if (al is! Map) continue;
-        final picUrl = (Map<String, dynamic>.from(al)['picUrl'] ?? '')
-            .toString();
-        if (picUrl.isNotEmpty) byId[sid] = picUrl;
+        if (m['id'] == null) continue;
+        final song = Song.fromNeteaseJson(m);
+        out[song.id] = song;
       }
-      return byId;
+      return out;
     } on ApiException {
       return {};
     }
+  }
+
+  /// 批量补封面 → `songId → picUrl`(只含非空的)。调用方负责回填 Song。
+  Future<Map<String, String>> fetchSongDetails(List<String> songIds) async {
+    final songs = await fetchSongMetadata(songIds);
+    final byId = <String, String>{};
+    for (final entry in songs.entries) {
+      final picUrl = entry.value.coverUrl;
+      if (picUrl.isNotEmpty) byId[entry.key] = picUrl;
+    }
+    return byId;
   }
 }

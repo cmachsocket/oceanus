@@ -100,6 +100,40 @@ class Song {
       duration: duration,
       artUri: coverUrl.isEmpty ? null : Uri.tryParse(coverUrl),
       artHeaders: artHeaders,
+      extras: _extras,
     );
+  }
+
+  /// MediaItem -> Song。[toMediaItem] 带出的艺人 / 专辑 ID 在这里还原。
+  factory Song.fromMediaItem(MediaItem item) {
+    final extras = item.extras;
+    return Song(
+      id: item.id,
+      title: item.title,
+      artist: item.artist ?? '',
+      artistId: _readId(extras, extrasArtistId),
+      album: item.album ?? '',
+      albumId: _readId(extras, extrasAlbumId),
+      coverUrl: item.artUri?.toString() ?? '',
+      duration: item.duration ?? Duration.zero,
+    );
+  }
+
+  static const String extrasArtistId = 'artistId';
+  static const String extrasAlbumId = 'albumId';
+
+  /// MediaItem 没有艺人 / 专辑 ID 字段,不借 [extras] 带走,
+  /// 播放队列里的歌曲就会丢掉 ID,详情页链接只能降级成纯文本。
+  Map<String, dynamic>? get _extras {
+    final extras = <String, dynamic>{
+      if (artistId != null && artistId!.isNotEmpty) extrasArtistId: artistId,
+      if (albumId != null && albumId!.isNotEmpty) extrasAlbumId: albumId,
+    };
+    return extras.isEmpty ? null : extras;
+  }
+
+  static String? _readId(Map<String, dynamic>? extras, String key) {
+    final value = extras?[key];
+    return value is String && value.isNotEmpty ? value : null;
   }
 }
