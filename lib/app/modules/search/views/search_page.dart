@@ -164,17 +164,6 @@ class _AlbumGridView extends StatelessWidget {
           imageUrl: a.coverUrl,
           isLiked: () => c.isAlbumLiked(a.id),
           onToggleFavorite: () => c.toggleAlbumLike(a.id),
-          onTap: () => Get.to(
-            () => SongListDetail(
-              displayTitle: a.name,
-              controllerTag: a.id + PlaylistSource.album.toString(),
-            ),
-            id: DefaultValues.shellNavigatorId,
-            binding: SongListDetailBinding(
-              playlistId: 'album-${a.id}',
-              source: PlaylistSource.album,
-            ),
-          ),
         ),
       );
     });
