@@ -23,7 +23,7 @@ jobs:
       # Source
       # ------------------------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
 
@@ -50,7 +50,7 @@ jobs:
       # Node.js
       # ------------------------------------------------------------
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -165,7 +165,7 @@ jobs:
       # because all 4 build jobs in the calling workflow share the same
       # workflow run — caller downloads by name.
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-artifacts-macos
           path: release-artifacts/

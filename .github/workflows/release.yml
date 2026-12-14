@@ -78,7 +78,7 @@ jobs:
       # 默认 checkout 已经是这个 tag,这里显式写一下更清晰。
       # ----------------------------------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
@@ -93,25 +93,25 @@ jobs:
       # 名字相同的目录,4 个目录分别落到 ./release-artifacts-android/ 等。
       # ----------------------------------------------------------------------
       - name: Download Android artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: release-artifacts-android
           path: artifacts/android
 
       - name: Download Windows artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: release-artifacts-windows
           path: artifacts/windows
 
       - name: Download Linux artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: release-artifacts-linux
           path: artifacts/linux
 
       - name: Download macOS artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: release-artifacts-macos
           path: artifacts/macos

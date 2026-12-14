@@ -31,7 +31,7 @@ jobs:
       # Source
       # ------------------------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
 
@@ -39,7 +39,7 @@ jobs:
       # Java / Android SDK
       # ------------------------------------------------------------
       - name: Setup JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: temurin
@@ -59,7 +59,7 @@ jobs:
       # Cache
       # ------------------------------------------------------------
       - name: Cache Pub
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.pub-cache
           key: pub-ubuntu-flutter-3.47.4-${{ hashFiles('**/pubspec.lock') }}
@@ -68,7 +68,7 @@ jobs:
             pub-
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -185,7 +185,7 @@ jobs:
       # suffix) because all 4 build jobs in the calling workflow share
       # the same workflow run — caller downloads by name.
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-artifacts-android
           path: release-artifacts/

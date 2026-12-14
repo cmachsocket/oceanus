@@ -23,7 +23,7 @@ jobs:
       # Source
       # ------------------------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
 
@@ -36,7 +36,7 @@ jobs:
       # windows-latest runner 已经预装)。
       # node 是 ncm_api_enhanced desktop bridge 启动时 Process.spawn 用的。
       - name: Setup Node.js 22 (matches ncm_api_enhanced upstream)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -44,7 +44,7 @@ jobs:
       # Cache
       # ------------------------------------------------------------
       - name: Cache Pub
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         # Windows 路径用 ~ 展开到 C:\Users\RUNNER~1\AppData\Roaming\Pub\Cache
         # 但 actions/cache 在 windows 上能识别 ~ 路径; 也可写环境变量。
         # 用 RUNNER_USERPROFILE 显式展开, 避免路径转义问题。
@@ -167,7 +167,7 @@ jobs:
       # because all 4 build jobs in the calling workflow share the same
       # workflow run — caller downloads by name.
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-artifacts-windows
           path: release-artifacts/

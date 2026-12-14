@@ -23,7 +23,7 @@ jobs:
       # Source
       # ------------------------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
 
@@ -50,7 +50,7 @@ jobs:
             ninja-build
 
       - name: Setup Node.js 22 (matches ncm_api_enhanced upstream)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -58,7 +58,7 @@ jobs:
       # Cache
       # ------------------------------------------------------------
       - name: Cache Pub
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.pub-cache
           key: pub-ubuntu-flutter-3.47.4-${{ hashFiles('**/pubspec.lock') }}
@@ -67,7 +67,7 @@ jobs:
             pub-
 
       - name: Cache CMake / Flutter Linux artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cmake
@@ -200,7 +200,7 @@ jobs:
       # because all 4 build jobs in the calling workflow share the same
       # workflow run — caller downloads by name.
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-artifacts-linux
           path: release-artifacts/

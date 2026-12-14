@@ -10,6 +10,12 @@ name: Test
 # 跟 release workflow 的分工:
 #   test.yml  —— 每次 push,只验代码没坏(秒级)
 #   release.yml —— 打 v*.*.* tag 时才跑,出各平台安装包
+#
+# action 版本:全部固定在**原生 node24 运行时**的主版本上
+# (checkout v5 / cache v5 / setup-node v5 / setup-java v5 /
+#  upload-artifact v6 / download-artifact v7)。
+# node20 已被 GitHub 弃用,继续用 v4 会一直报 deprecation 警告。
+# 上游 @actions/artifact 大版本要成对(上传 v6 ↔ 下载 v7 都是 v5)。
 # ============================================================================
 
 on:
@@ -41,7 +47,7 @@ jobs:
       # Source
       # ------------------------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # ------------------------------------------------------------
       # System dependencies
@@ -75,7 +81,7 @@ jobs:
       # Flutter SDK / engine artifacts 由下面 flutter-action 的 cache: true 负责,
       # 这里只额外缓存 pub 包。
       - name: Cache Pub
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.pub-cache
           key: pub-ubuntu-flutter-3.47.4-${{ hashFiles('**/pubspec.lock') }}
