@@ -93,15 +93,6 @@ jobs:
       # ------------------------------------------------------------
       - name: Build release bundle
         run: |
-          # cc-rs only passes -isysroot when the compiler lives in an
-          # .xctoolchain path. Use Xcode's clang explicitly for the Rust
-          # native-assets hook, and keep the deployment target in sync with
-          # the Xcode project.
-          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
-          export MACOSX_DEPLOYMENT_TARGET=10.15
-          export CC_aarch64_apple_darwin="$(xcrun --sdk macosx --find clang)"
-          export CXX_aarch64_apple_darwin="$(xcrun --sdk macosx --find clang++)"
-
           flutter build macos \
             --release \
             --no-tree-shake-icons
