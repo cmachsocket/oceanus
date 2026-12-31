@@ -35,10 +35,9 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: 
   get: 
-  get_storage:   # Local ncm_api_enhanced package — replaces the previous musiclibrary /
-  # Python SDK with a nodejs-mobile embedded bridge (see
-  # /home/cmach_socket/projects/ncm_api_enhanced).
-  ncm_api_enhanced:
+  get_storage:
+  # Rust ncm-api-rs FFI backend.
+  ncm_api_enhanced: ^0.4.0
   flex_color_scheme:  ^9.0.0
   audio_video_progress_bar:
   responsive_builder:

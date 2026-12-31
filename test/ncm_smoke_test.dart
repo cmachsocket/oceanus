@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 //
 // End-to-end smoke test for the NCM API Enhanced integration: NcmApi.start()
-// (spawn node + connect NDJSON), a real upstream NCM call (search), and the
+// (Rust FFI bridge), a real upstream NCM call (search), and the
 // MusicResponse adapter shape.
 //
 // Run from project root:
-//   NCM_BRIDGE_ROOT=$PWD/build/ncm_bridge \
-//   flutter test test/ncm_smoke_test.dart --timeout=5x
+//   NCM_LIVE_TEST=1 flutter test test/ncm_smoke_test.dart --timeout=5x
 
 import 'dart:io' show Platform;
 
@@ -16,14 +15,10 @@ import 'package:oceanus/sdk/method_spec.dart';
 import 'package:oceanus/sdk/music_response.dart';
 
 void main() {
-  final root = Platform.environment['NCM_BRIDGE_ROOT'];
-  if (root == null || root.isEmpty) {
+  final live = Platform.environment['NCM_LIVE_TEST'];
+  if (live == null || live.isEmpty) {
     test('bridge smoke', () {
-      markTestSkipped(
-        'NCM_BRIDGE_ROOT not set. Run '
-        '`rsync -aL --delete --ignore-times '
-        '\$NCM_API_ENHANCED/bridge/ build/ncm_bridge/` first.',
-      );
+      markTestSkipped('NCM_LIVE_TEST not set');
     });
     return;
   }
@@ -32,7 +27,7 @@ void main() {
 
   late NcmApi api;
   setUp(() async {
-    api = NcmApi(bridge: DesktopNcmBridge(bridgeRoot: root));
+    api = NcmApi(bridge: RustNcmBridge());
     await api.start();
   });
 

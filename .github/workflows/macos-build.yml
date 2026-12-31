@@ -47,17 +47,10 @@ jobs:
           sw_vers
 
       # ------------------------------------------------------------
-      # Node.js
+      # Rust
       # ------------------------------------------------------------
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-
-      - name: Verify Node.js
-        run: |
-          node --version
-          npm --version
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
       # ------------------------------------------------------------
       # Flutter

@@ -42,8 +42,7 @@ class AppShutdown {
       }
     });
 
-    // 2. 内嵌 node bridge。桌面端是真实子进程，必须 await 它退出，
-    //    否则 Flutter 先死、node 变孤儿。
+    // 2. Rust FFI bridge。await 它关闭并释放未完成调用。
     await _bestEffort('netease-api', () async {
       if (Get.isRegistered<NeteaseApi>()) {
         await Get.find<NeteaseApi>().shutdown();

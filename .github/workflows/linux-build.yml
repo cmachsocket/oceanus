@@ -30,12 +30,9 @@ jobs:
       # ------------------------------------------------------------
       # System dependencies
       # ------------------------------------------------------------
-      # ncm_api_enhanced 在 desktop 是 pure Dart (调系统 node), 所以这里
-      # 不需要 Android 那套 JDK / Android SDK / NDK。
       # CMake + GTK + pkg-config 是 Flutter Linux build 的硬依赖;
       # media_kit 的 mpv 后端由 pubspec 里的 media_kit_libs_linux 提供
       # 预编译 .so, 不需要系统 libmpv-dev。
-      # node 是 ncm_api_enhanced desktop bridge 启动时 Process.spawn 用的。
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -46,13 +43,10 @@ jobs:
             pkg-config \
             libgtk-3-dev \
             dpkg-dev \
-            nodejs \
             ninja-build
 
-      - name: Setup Node.js 22 (matches ncm_api_enhanced upstream)
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
       # ------------------------------------------------------------
       # Cache
@@ -161,7 +155,7 @@ jobs:
           Priority: optional
           Architecture: amd64
           Maintainer: Oceanus contributors
-          Depends: libgtk-3-0, libstdc++6, libmpv2, nodejs
+          Depends: libgtk-3-0, libstdc++6, libmpv2
           Description: Flutter 网易云音乐客户端
            Oceanus desktop client for NetEase Cloud Music.
           EOF

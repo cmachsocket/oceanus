@@ -24,7 +24,7 @@ void main() {
   });
 
   group('run', () {
-    test('释放音频层与 node bridge', () async {
+    test('释放音频层与 FFI bridge', () async {
       await AppShutdown.run();
 
       expect(audio.commands, contains('shutdown'));

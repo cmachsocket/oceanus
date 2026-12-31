@@ -1,10 +1,10 @@
 # 网易云 API 接入文档(ncm_api_enhanced)
 
-> Oceanus 使用 [ncm_api_enhanced](https://github.com/cmachsocket/ncm_api_enhanced) 作为网易云音乐 API 方案:
-> 内嵌 Node.js 运行时 + 上游 `@neteasecloudmusicapienhanced/api`(439 个 module 函数)。
+> Oceanus 使用 [ncm_api_enhanced](https://github.com/cmachsocket/ncm_api_enhanced) 0.4.0 作为网易云音乐 API 方案:
+> 通过 Rust [`ncm-api-rs`](https://crates.io/crates/ncm-api-rs) 实现,由 `dart:ffi` 经 native asset 调用(384 个可调用方法)。
 >
 > 本文覆盖**本项目实际怎么用**:架构、`NeteaseApi` facade、参数映射、cookie/登录、错误处理、仓库层接入点。
-> 上游完整接口目录见 [附录 A](#附录-a上游完整接口目录439)。
+> 接口字段参考见 [附录 A](#附录-a上游接口参考)。
 
 ---
 
@@ -19,7 +19,7 @@
 7. [错误处理](#7-错误处理)
 8. [仓库层与接入点](#8-仓库层与接入点)
 9. [注意事项](#9-注意事项)
-10. [附录 A:上游完整接口目录](#附录-a上游完整接口目录439)
+10. [附录 A:上游接口参考](#附录-a上游接口参考)
 11. [附录 B:枚举速查](#附录-b枚举速查)
 
 ---
@@ -33,25 +33,24 @@ app/data/repositories/*.dart          ← 唯一调 API 的地方
    ↓
 NeteaseApi.callApi(method, [位置参数])  ← lib/sdk/netease_api.dart
    ↓  positionalToQuery()               ← lib/sdk/method_spec.dart
-NcmApi.call(method, query)             ← ncm_api_enhanced 包
-   ↓  NDJSON over stdin/stdout
-内嵌 node / libnode.so → bridge.js → 上游 module 函数 → music.163.com
+NcmApi.call(method, query)             ← ncm_api_enhanced 0.4.0
+   ↓  dart:ffi(NativeCallable.listener)
+ncm_api_enhanced_ffi(Rust cdylib) → ncm-api-rs → music.163.com
 ```
 
 关键点:
 
-- **没有 worker isolate,也没有 HTTP 层**。bridge 本身就是异步的,不需要再套一层。
+- **没有 worker isolate,也没有 Dart HTTP 层**。Rust 在 Tokio runtime 上异步请求,通过 FFI 回调返回。
 - **cookie 状态直接活在主 isolate**,由 `NeteaseApi` 持有(内存 + GetStorage 持久化)。
-- 上游 module 函数只吃一个 `Map<String, dynamic>`,key 就是 HTTP query 字段名。
+- 方法参数是一个 `Map<String, dynamic>`,key 就是 HTTP query 字段名;Rust 侧会转换为字符串。
 
 ### 平台支持
 
 | 平台 | 运行时 | 传输 |
 | --- | --- | --- |
-| Linux / macOS | 系统 `node`(≥18) | NDJSON over stdin/stdout |
-| Windows | 随包附带 `node.exe` | NDJSON over stdin/stdout |
-| Android | 内嵌 `libnode.so`(仅 arm64-v8a) | `dart:ffi` ↔ `libncm_node_bridge.so` |
-| iOS | 未实现 | — |
+| Linux / macOS / Windows | Rust cdylib(native asset) | `dart:ffi` |
+| Android | Rust cdylib(native asset) | `dart:ffi` |
+| iOS | Rust cdylib(native asset) | `dart:ffi` |
 
 ---
 
@@ -61,8 +60,10 @@ NcmApi.call(method, query)             ← ncm_api_enhanced 包
 
 ```yaml
 dependencies:
-  ncm_api_enhanced:
+  ncm_api_enhanced: ^0.4.0
 ```
+
+构建主机需要 Rust/cargo;Android 需要 NDK 和 `aarch64-linux-android` target。
 
 ### 启动顺序
 
@@ -76,18 +77,18 @@ await initNeteaseApi();   // 创建 facade + 启动 NcmApi + 灌回 cookie
 `initNeteaseApi()`(`lib/sdk/netease_api.dart`)做三件事:
 
 1. `Get.put<NeteaseApi>(NeteaseApi(), permanent: true)`
-2. `await _ncm.start()` —— 拉起 node 进程 / 初始化 libnode
+2. `await _ncm.start()` —— 初始化 Rust FFI bridge
 3. 从 GetStorage 恢复 cookie;若**未登录且没有匿名 cookie**,顺手拉一次游客 cookie
 
 之后各处用 `Get.find<NeteaseApi>()` 拿实例。
 
 ### 退出
 
-node 子进程必须显式关闭,否则 Flutter 先退出会留下孤儿进程。
+`NcmApi.shutdown()` 关闭 bridge 并拒绝未完成回调,不涉及外部子进程。
 `lib/app/services/app_shutdown.dart` 负责统一收尾(幂等,5s 兜底超时,每步 best-effort):
 
 ```
-audio → netease-api(node bridge) → redirect-server → lyrics-server → tray
+audio → netease-api(Rust FFI bridge) → redirect-server → lyrics-server → tray
 ```
 
 触发点:
@@ -194,7 +195,7 @@ final r = await api.album({'id': 12345});
 但:
 
 - **analyzer 看不见**,IDE 会报 "method not defined";
-- 当前解析到的版本(0.2.2)对**具名参数**的处理有 bug —— 具名参数的 key 会变成 `Symbol("id")` 而不是 `id`,只有**单个位置 map 参数**是对的。
+- 当前解析到的本地版本(0.4.0)已修复旧版具名参数的 `Symbol("id")` 问题,但仍不推荐依赖 analyzer 看不到的动态方法。
 
 项目里统一用 `api.call(...)` / `NeteaseApi.callApi(...)`,不要用动态方法。
 
@@ -204,7 +205,7 @@ final r = await api.album({'id': 12345});
 
 ### 5.1 注入机制
 
-上游 `util/option.js` 优先读 `query.cookie`(JSON 对象或 `k=v; k=v` 字符串),其次才回落到 `NETEASE_COOKIE` 环境变量。
+Rust 封装支持 `query.cookie` 为 `k=v; k=v` 字符串或 `Map<String, String>`(自动序列化为字符串),并解析每条响应的 `Set-Cookie`。
 
 `NeteaseApi._callRaw` 在每次调用时自动注入:
 
@@ -336,7 +337,7 @@ UI 层(`lib/app/modules/settings/controllers/login_controller.dart`)只管手机
 | 失败类型 | 表现 | 抛出 |
 | --- | --- | --- |
 | 业务错误 | `body.code != 200` | **不抛**,正常返回 |
-| bridge 错误 | node 进程死了 / IPC 断了 / JSON 解析失败 | `BridgeError` |
+| bridge 错误 | FFI/网络/JSON 解析失败 | `BridgeError` |
 | 超时 | 超过 `kDefaultCallTimeout`(30s) | `TimeoutException` |
 | 方法名写错 | 不在 `_methodNames` 白名单 | `ArgumentError`(同步抛) |
 | bridge 没启动就调 | — | `StateError` |
@@ -475,17 +476,17 @@ lib/app/data/repositories/
 
 | 问题 | 说明 |
 | --- | --- |
-| 依赖解析到 hosted 版本 | `pubspec.yaml` 的注释指向本地 checkout(`/home/cmach_socket/projects/ncm_api_enhanced`,0.3.0),但**没有 `path:` 覆盖**,实际用的是 pub.dev 上的 **0.2.2**。两者公开 API 一致,但 0.3.0 修了 `noSuchMethod` 具名参数的 `Symbol("...")` 剥离 bug —— 0.2.2 下 `api.album(id: 1)` 会把 key 变成 `Symbol("id")`。项目统一走 `api.call(method, query)`,不受影响。 |
-| 上游 d.ts 与 module 文件不同步 | `interface.d.ts` 里声明了 6 个没有对应 module 文件的函数(`comment_hotwall_list`、`listen_together_status`、`user_safe`、`yunbei_ad_task_*`);另有 7 个 module 文件没有 d.ts 签名(`like_v1`、`song_simi_get`、`song_wiki_info`、`yunbei_task_*_v1` 等)。调用会走到 node 侧的 unknown method。 |
+| 包版本 | `pubspec.yaml` 依赖 pub.dev 上的 `ncm_api_enhanced ^0.4.0`。 |
+| `song_url_v1` 加密 | Rust crate 默认 Eapi 会被风控拒绝,封装中对 `song_url_v1` 使用 Weapi。 |
 | `lyric_new` 逐字歌词 | 返回 `yrc.lyric`,格式为 `[行起始ms,行时长ms,字起始ms,字时长(厘秒),?,文字]`,与上游 Python SDK 的字段顺序不同。解析见 `lib/app/data/repositories/lyrics_repository.dart`。 |
 
 ---
 
-## 附录 A:上游完整接口目录(439)
+## 附录 A:上游接口参考
 
-上游 `@neteasecloudmusicapienhanced/api` 共 **439** 个 module 函数,`NcmApi` 的 `_methodNames` 白名单与之完全一致 —— `api.call(name, ...)` 传错名字会同步抛 `ArgumentError`。
+`NcmApi` 的 `_methodNames` 白名单对应 Rust `ncm-api-rs` 支持的 **384** 个方法(排除了仅支持二进制上传的 `avatar_upload`/`voice_upload`),`api.call(name, ...)` 传错名字会同步抛 `ArgumentError`。
 
-调用方式统一是 `api.call(name, queryDict)`,query 字段名见下表。
+调用方式统一是 `api.call(name, queryDict)`,query 字段名见下表;下表为参数参考,部分旧版 Node 上游方法不在 Rust crate 中。
 所有接口都额外接受 `RequestBaseConfig`:`cookie` / `realIP` / `proxy` / `randomCNIP`。
 带 `limit` / `offset` 的接口来自上游 `MultiPageConfig`。
 

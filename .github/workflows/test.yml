@@ -4,7 +4,7 @@ name: Test
 # CI gate —— 每次 push / PR 跑一次 `flutter analyze` + `flutter test`
 #
 # 测试套件全离线(不连真实网易云),本地跑完约 10s。
-# `test/ncm_smoke_test.dart` 需要 NCM_BRIDGE_ROOT 才能跑,CI 里没设 →
+# `test/ncm_smoke_test.dart` 需要 NCM_LIVE_TEST 才能跑,CI 里没设 →
 # 它自己会 markTestSkipped,不会去连网。
 #
 # 跟 release workflow 的分工:
@@ -53,11 +53,7 @@ jobs:
       # System dependencies
       # ------------------------------------------------------------
       # flutter test 跑在 flutter_tester 上,要 GTK / OpenGL / liblzma 这些
-      # 运行库;clang + cmake + ninja 是 Dart native assets hook 的编译链
-      # (ncm_api_enhanced 的 hook/build.dart 在 Linux 上是 no-op,但
-      #  pub get 阶段仍要能跑 hook)。
-      # nodejs 是 ncm_api_enhanced 的 desktop bridge 要用的 —— 测试里换成了
-      # 假 bridge 不会真的 spawn,但装上兜底,以后想跑真 bridge 也行。
+      # 运行库;clang + cmake + ninja 是 Dart native assets hook 的编译链。
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -70,7 +66,6 @@ jobs:
             libgtk-3-dev \
             liblzma-dev \
             ninja-build \
-            nodejs \
             pkg-config \
             xz-utils \
             zip
@@ -92,6 +87,9 @@ jobs:
       # ------------------------------------------------------------
       # Flutter
       # ------------------------------------------------------------
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:

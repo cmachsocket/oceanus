@@ -2,9 +2,9 @@
 //
 // 网易云 API facade —— 仓库层 / UI 层的唯一入口。
 //
-// 链路:NeteaseApi → NcmApi(进程内)→ 内嵌 node bridge(NDJSON over
-// stdin/stdout 或 platform channel)。没有 worker isolate:IPC 本身已经异步,
-// 不需要再套一层。cookie 状态因此直接活在主 isolate。
+// 链路:NeteaseApi → NcmApi → Rust ncm-api-rs(通过 dart:ffi + native asset)。
+// FFI 回调本身就是异步的,不需要额外 worker isolate,cookie 状态直接活在
+// 主 isolate。
 
 import 'dart:async';
 
@@ -174,7 +174,7 @@ class NeteaseApi extends GetxService {
   // endregion
 
   /// 启动初始化:
-  /// 1. 启动 [NcmApi] (spawn node 进程 / init libnode.so)
+  /// 1. 启动 [NcmApi] (初始化 Rust FFI bridge)
   /// 2. 恢复持久化的 cookie + loggedIn flag
   /// 3. 如果未登录且无匿名 cookie,启动阶段拉一次访客 cookie
   Future<void> init() async {
@@ -240,9 +240,9 @@ class NeteaseApi extends GetxService {
 
   Future<void>? _shutdownFuture;
 
-  /// 关掉内嵌 node bridge（桌面端是真实子进程）。幂等。
+  /// 关闭 Rust FFI bridge 并拒绝未完成的调用。幂等。
   ///
-  /// 退出路径必须 await：Flutter 先退出会把 node 留成孤儿进程。
+  /// 退出路径应 await，避免 pending 回调在进程退出时悬空。
   Future<void> shutdown() => _shutdownFuture ??= _ncm.shutdown();
 
   /// 整个 app 退出时调用。

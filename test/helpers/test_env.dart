@@ -3,7 +3,7 @@
 // 三件事:
 //   1. [initTestStorage] —— 让 GetStorage 能落盘(测试里 path_provider 没有
 //      原生实现,mock 掉 channel 指向临时目录)。
-//   2. [FakeNcmBridge] / [FakeNeteaseApi] —— 把真实 node bridge 换成内存实现,
+//   2. [FakeNcmBridge] / [FakeNeteaseApi] —— 把真实 Rust FFI bridge 换成内存实现,
 //      让 repository / controller 的测试不碰网络。
 //   3. [bootstrapGetX] —— 按 main.dart 的注册顺序把 GetX 依赖图搭起来,
 //      只是把真 API 换成假的。
@@ -36,10 +36,8 @@ import 'package:oceanus/app/data/repositories/song_repository.dart';
 
 /// 不做任何 IPC 的假 bridge。
 ///
-/// [NeteaseApi] 构造时会 new 一个 [NcmApi],后者按平台挑 bridge:测试环境
-/// `defaultTargetPlatform` 是 android → MobileNcmBridge → 构造函数里
-/// `DynamicLibrary.open('libncm_node_bridge.so')` 直接抛。所以必须先用
-/// [NcmBridgeFactory.use] 把它换掉。
+/// [NeteaseApi] 构造时会创建 [NcmApi],后者按平台挑 bridge。测试里先用
+/// [NcmBridgeFactory.use] 换成假 bridge,避免触发真实 FFI 调用。
 class FakeNcmBridge implements NcmBridge {
   FakeNcmBridge([this.responder]);
 

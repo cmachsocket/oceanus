@@ -55,6 +55,14 @@ jobs:
           cmdline-tools-version: '14742923'
           packages: ''
 
+      - name: Install Android NDK
+        run: sdkmanager --install 'ndk;30.0.16248370'
+
+      - name: Setup Rust (Android arm64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
       # ------------------------------------------------------------
       # Cache
       # ------------------------------------------------------------

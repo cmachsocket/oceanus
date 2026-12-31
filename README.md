@@ -5,7 +5,7 @@
 
 一个 Flutter 网易云音乐客户端,
 
-底层NodeJs Bridge 由 [ncm_api_enhanced](https://github.com/cmachsocket/ncm_api_enhanced) 自行维护,提供异步 API 给 Flutter 调用。
+底层 API 由 [ncm_api_enhanced](https://github.com/cmachsocket/ncm_api_enhanced) 通过 Rust `ncm-api-rs` + FFI 提供,以异步方式供 Flutter 调用。
 
 ## 特色
 
@@ -34,9 +34,11 @@ flutter pub get
 flutter run                  
 flutter analyze
 ```
-windows版本会自带 nodejs, linux/mac 需要自行安装 nodejs
+构建需要 Rust 工具链(含目标平台 target);Android 另需 NDK。
 
-安卓上js解释器为bare
+```bash
+rustup target add aarch64-linux-android   # Android
+```
 
 ## MAC 构建
 

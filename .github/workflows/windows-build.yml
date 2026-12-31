@@ -28,17 +28,11 @@ jobs:
           ref: ${{ inputs.ref }}
 
       # ------------------------------------------------------------
-      # System dependencies
+      # Rust
       # ------------------------------------------------------------
-      # ncm_api_enhanced 在 Windows desktop 是 pure Dart (调系统 node),
-      # 不需要 Android 那套 JDK / Android SDK / NDK, 也不需要额外 native
-      # build 工具 (flutter build windows 自己带 MSVC, GitHub Actions
-      # windows-latest runner 已经预装)。
-      # node 是 ncm_api_enhanced desktop bridge 启动时 Process.spawn 用的。
-      - name: Setup Node.js 22 (matches ncm_api_enhanced upstream)
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
 
       # ------------------------------------------------------------
       # Cache
