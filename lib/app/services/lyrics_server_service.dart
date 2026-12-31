@@ -70,9 +70,9 @@ class LyricsServerService extends GetxService {
         lrc = lyrics?.lrc ?? '';
         tlyric = lyrics?.tlyric ?? '';
         romalrc = lyrics?.romalrc ?? '';
-        lrc = _removeBeforeTimestamp(lrc);
-        tlyric = _removeBeforeTimestamp(tlyric);
-        romalrc = _removeBeforeTimestamp(romalrc);
+        lrc = _normalizeLyric(lrc);
+        tlyric = _normalizeLyric(tlyric);
+        romalrc = _normalizeLyric(romalrc);
       } catch (_) {
         lrc = '';
       }
@@ -164,13 +164,20 @@ class LyricsServerService extends GetxService {
     }
   }
 
-  /// 只保留从第一个 `[mm:ss.SSS]` 时间戳开始的部分;找不到时间戳返回空串。
-  static String _removeBeforeTimestamp(String text) {
-    final reg = RegExp(r'\[\d+:\d+\.\d+\]');
+  /// 只保留从第一个合法时间戳开始的部分;找不到时间戳返回空串。
+  /// 兼容 `[mm:ss.SSS]` 与 `[mm:ss:cc]`(部分歌词使用冒号分隔百分秒),
+  /// 并把后者统一成标准点号格式再交给下游客户端。
+  static String _normalizeLyric(String text) {
+    final reg = RegExp(r'\[\d+:\d+[.:]\d+\]');
     final match = reg.firstMatch(text);
 
     if (match == null) return '';
 
-    return text.substring(match.start);
+    return text
+        .substring(match.start)
+        .replaceAllMapped(
+          RegExp(r'\[(\d+):(\d+):(\d+)\]'),
+          (m) => '[${m[1]}:${m[2]}.${m[3]}]',
+        );
   }
 }

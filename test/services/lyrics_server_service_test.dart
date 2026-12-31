@@ -153,6 +153,29 @@ void main() {
       expect(lyric['romalrc'], '');
     });
 
+    test('兼容 [mm:ss:cc] 时间戳并归一化为点号格式', () async {
+      await boot(
+        (method, params) async => jsonResponse(<String, dynamic>{
+          'code': 200,
+          'lrc': <String, dynamic>{
+            'lyric': '元数据\n[00:13:11]はい\u3000みんな注目\n[00:14:41]実際の構図は',
+          },
+          'tlyric': <String, dynamic>{
+            'lyric': '[by:test]\n[00:13:11]好的\u3000各位注意',
+          },
+        }),
+      );
+      setSnapshot(currentSong: song);
+
+      final (_, body) = await getJson('/local-asset/player');
+      final lyric =
+          (body['data'] as Map<String, dynamic>)['lyric']
+              as Map<String, dynamic>;
+
+      expect(lyric['lrc'], '[00:13.11]はい\u3000みんな注目\n[00:14.41]実際の構図は');
+      expect(lyric['tlyric'], '[00:13.11]好的\u3000各位注意');
+    });
+
     test('没有当前歌曲时 currentTrack 是空对象', () async {
       await boot(
         (method, params) async => jsonResponse(<String, dynamic>{'code': 200}),
