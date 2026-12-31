@@ -37,7 +37,7 @@ dependencies:
   get: 
   get_storage:
   # Rust ncm-api-rs FFI backend.
-  ncm_api_enhanced: ^0.4.0
+  ncm_api_enhanced: ^0.4.1
   flex_color_scheme:  ^9.0.0
   audio_video_progress_bar:
   responsive_builder:

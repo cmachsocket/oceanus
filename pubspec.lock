@@ -650,10 +650,10 @@ packages:
     dependency: "direct main"
     description:
       name: ncm_api_enhanced
-      sha256: "3440d822c5ef74c259d0afdf7501404538762528b0f38c2bbdf4d687f552908b"
+      sha256: "333a6dd1705638eef3038510545b3c6b80a93e8994c823f65678f7edd5f67c91"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.0"
+    version: "0.4.1"
   nested:
     dependency: transitive
     description:
