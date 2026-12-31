@@ -20,6 +20,10 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
+# Load system libgcc_s before Flutter's bundled unwinder: libflutter exports
+# global _Unwind_* symbols, which otherwise interpose libgcc_s for LuaJIT
+# (used by libmpv's Lua scripts) and crash mpv's script threads.
+target_link_libraries(${BINARY_NAME} PRIVATE gcc_s)
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
